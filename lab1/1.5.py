@@ -55,7 +55,7 @@ def qr(a: list[list[float]]) -> tuple[list[list[float]], list[list[float]]]:
             for j in range(k, n):
                 h[i][j] -= 2 * v[i] * v[j] / denominator
 
-        r = multiply(h, r)
+        r = multiply(h, r) # A(k+1) = h*A(k)
         q = multiply(q, h)
         for i in range(k + 1, n):
             r[i][k] = 0.0
@@ -90,8 +90,8 @@ def eigenvalues(a: list[list[float]], epsilon: float) -> list[complex]:
 
         # Проверяем отделение блока и изменение его комплексных корней
         roots = block_roots(current)
-        below_block = hypot(*(value for row in current[2:] for value in row[:2]))
-        if roots[0].imag != 0 and below_block <= epsilon:
+        # below_block = hypot(*(value for row in current[2:] for value in row[:2]))
+        if roots[0].imag != 0:
             if previous_pair is not None and abs(roots[0] - previous_pair[0]) <= epsilon:
                 values.extend(roots)
                 current = [row[2:] for row in current[2:]]

@@ -29,8 +29,8 @@ def sweep(lower: list[Fraction], main_diag: list[Fraction],
         denominator = main_diag[i]
         numerator = rhs[i]
         if i > 0:
-            denominator += lower[i - 1] * p[i - 1] #b(i) + a(i)P(i-1) нижняя часть
-            numerator -= lower[i - 1] * q[i - 1] #d(i) - a(i)Q(i-1) верхняя часть
+            denominator += lower[i - 1] * p[i - 1] # b(i) + a(i)P(i-1) нижняя часть
+            numerator -= lower[i - 1] * q[i - 1] # d(i) - a(i)Q(i-1) верхняя часть
         if denominator == 0:
             raise ValueError(f"Нулевой знаменатель прогонки в строке {i + 1}")
         if i < n - 1: # все кроме последнего случая
