@@ -107,8 +107,7 @@ def plot(x: list[float], y: list[float], point: float, value: float,
     ax.grid(alpha=0.25)
     ax.legend(loc="lower left")
     path = Path(__file__).with_suffix(".png")
-    figure.savefig(path, dpi=200)
-    print("График:", path.name)
+    figure.savefig(path, dpi=300)
 
 
 if __name__ == "__main__":

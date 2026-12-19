@@ -127,8 +127,7 @@ def plot(name: str, x: list[float], y: list[float], point: float,
     errors.set_title(f"Абсолютная погрешность при x* = {point:g} равна {error:.6g}", fontsize=10)
     errors.grid(alpha=0.25)
     path = Path(__file__).with_name(f"3.1_{name}.png")
-    figure.savefig(path, dpi=200)
-    print("График:", path.name)
+    figure.savefig(path, dpi=300)
 
 
 if __name__ == "__main__":
