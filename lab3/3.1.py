@@ -1,161 +1,144 @@
-from math import acos, isfinite
+from math import acos, isfinite, prod
 from pathlib import Path
 
-import matplotlib.pyplot as plt
+from matplotlib.figure import Figure
 
 
-# Читает точку x* и два набора узлов интерполяции
+# Читает точку x* и два набора узлов варианта 20
 def read_data(path: Path) -> tuple[float, list[float], list[float]]:
     lines = path.read_text(encoding="utf-8-sig").splitlines()
     if len(lines) != 3:
-        raise ValueError("Нужно три строки: x*, узлы а, узлы б")
-    point, = map(float, lines[0].split())
+        raise ValueError("Нужны точка x* и две строки с узлами")
+    point = float(lines[0])
     x_a = list(map(float, lines[1].split()))
     x_b = list(map(float, lines[2].split()))
-    if not all(isfinite(v) and -1 <= v <= 1 for v in [point] + x_a + x_b):
-        raise ValueError("Нужно три строки с числами из [-1, 1]")
+    if not all(isfinite(t) and -1 <= t <= 1 for t in [point] + x_a + x_b):
+        raise ValueError("Аргумент arccos должен лежать в [-1, 1]")
+    for x in (x_a, x_b):
+        if len(x) < 2 or len(set(x)) != len(x):
+            raise ValueError("В каждом наборе нужны хотя бы два различных узла без повторений")
     return point, x_a, x_b
 
 
-# Вычисляет функцию
+# Вычисляет исходную функцию в радианах
 def f(x: float) -> float:
     return acos(x) + x
 
 
-# Возвращает произведение линейных множителей в явном виде
-def factors(nodes: list[float]) -> str:
-    return "".join(f"(x {-v:+.10g})" if v != 0 else "x" for v in nodes)
-
-
-# Формирует строку суммы членов многочлена
-def polynomial_text(coefficients: list[float], terms: list[str]) -> str:
-    result = ""
-    for coefficient, term in zip(coefficients, terms):
-        sign = " - " if coefficient < 0 else " + "
-        value = f"{abs(coefficient):.10g}" + (f"*{term}" if term else "")
-        result += sign + value if result else ("-" if coefficient < 0 else "") + value
-    return result or "0"
-
-
-# Выводит исходную таблицу значений функции
-def show_nodes(x: list[float], y: list[float]) -> None:
-    print(" i            x_i            y_i")
-    for i, (xi, yi) in enumerate(zip(x, y)):
-        print(f"{i:2} {xi:14.8f} {yi:14.8f}")
-
-
-# Проверяет, что узлы различны и расположены по возрастанию
-def check_nodes(x: list[float], y: list[float], minimum: int) -> None:
-    if len(x) != len(y) or len(x) < minimum:
-        raise ValueError(f"Нужно не менее {minimum} пар x_i, y_i")
-    if not all(isfinite(v) for v in x + y):
-        raise ValueError("Все числа должны быть конечными")
-    if any(x[i] >= x[i + 1] for i in range(len(x) - 1)):
-        raise ValueError("Узлы должны строго возрастать")
-
-
-# Находит коэффициенты перед произведениями в формуле Лагранжа
+# Находит коэффициенты при произведениях в формуле Лагранжа
 def lagrange_coefficients(x: list[float], y: list[float]) -> list[float]:
     coefficients = []
-    for i in range(len(x)):
-        denominator = 1.0
-        for j in range(len(x)):
-            if i != j:
-                denominator *= x[i] - x[j]
+    for i, xi in enumerate(x):
+        denominator = prod(xi - xj for j, xj in enumerate(x) if j != i)
         coefficients.append(y[i] / denominator)
     return coefficients
 
 
-# Вычисляет значение многочлена Лагранжа
+# В каждом слагаемом пропускаем множитель с номером i
 def lagrange(x: list[float], coefficients: list[float], point: float) -> float:
-    result = 0.0
-    for i in range(len(x)):
-        term = coefficients[i]
-        for j in range(len(x)):
-            if i != j:
-                term *= point - x[j]
-        result += term
-    return result
+    value = 0.0
+    for i, coefficient in enumerate(coefficients):
+        value += coefficient * prod(point - xj for j, xj in enumerate(x) if j != i)
+    return value
 
 
-# Строит таблицу разделённых разностей Ньютона
+# Строит таблицу разделённых разностей по столбцам
 def divided_differences(x: list[float], y: list[float]) -> list[list[float]]:
-    n = len(x)
-    table = [[0.0] * n for _ in range(n)]
-    for i in range(n):
-        table[i][0] = y[i]
-    for k in range(1, n):
-        for i in range(n - k):
-            table[i][k] = (table[i + 1][k - 1] - table[i][k - 1]) / (x[i + k] - x[i])
+    table = [[yi] for yi in y]
+    for k in range(1, len(x)):
+        for i in range(len(x) - k):
+            difference = (table[i + 1][k - 1] - table[i][k - 1]) / (x[i + k] - x[i])
+            table[i].append(difference)
     return table
 
 
-# Вычисляет значение многочлена Ньютона
+# Вычисляет многочлен Ньютона по первой строке таблицы
 def newton(x: list[float], table: list[list[float]], point: float) -> float:
-    result = table[0][0]
+    value = table[0][0]
     product = 1.0
     for k in range(1, len(x)):
         product *= point - x[k - 1]
-        result += table[0][k] * product
+        value += table[0][k] * product
+    return value
+
+
+# Записывает многочлен как сумму произведений линейных множителей
+def polynomial_text(coefficients: list[float], factors: list[list[float]]) -> str:
+    result = ""
+    for value, nodes in zip(coefficients, factors):
+        if result:
+            result += " - " if value < 0 else " + "
+        elif value < 0:
+            result = "-"
+        result += f"{abs(value):.12g}"
+        for node in nodes:
+            result += f" * (x {-node:+g})" if node else " * x"
     return result
 
 
-# Возвращает равномерную сетку для построения графика
-def grid(left: float, right: float, count: int = 400) -> list[float]:
-    return [left + (right - left) * i / count for i in range(count + 1)]
-
-
-# Выводит результаты интерполяции и строит общий график
-def show_interpolation(name: str, x: list[float], point: float) -> None:
-    y = [f(xi) for xi in x]
-    check_nodes(x, y, 2)
-    coefficients = lagrange_coefficients(x, y)
-    table = divided_differences(x, y)
-    print(f"\n3.1. Интерполяция ({name})")
-    show_nodes(x, y)
-    lagrange_terms = [factors(x[:i] + x[i + 1:]) for i in range(len(x))]
-    print("L(x) =", polynomial_text(coefficients, lagrange_terms))
-    print("Таблица разделённых разностей:")
-    print(f"{'x_i':>12}" + "".join(f"{'k=' + str(k):>15}" for k in range(len(x))))
-    for i, xi in enumerate(x):
-        print(f"{xi:12.6f}" + "".join(f"{table[i][k]:15.9f}" for k in range(len(x) - i)))
-    newton_terms = [factors(x[:k]) for k in range(len(x))]
-    print("N(x) =", polynomial_text(table[0], newton_terms))
+# Сравнивает результаты в заданной точке и выводит оба многочлена
+def show(name: str, x: list[float], point: float, coefficients: list[float],
+         table: list[list[float]]) -> None:
+    print(f"\nНабор {name}, f(x) = arccos(x) + x")
+    print("Таблица узлов и разделённых разностей")
+    print(f"{'x_i':>10} {'y_i':>15}" + "".join(f"{'k=' + str(k):>15}" for k in range(1, len(x))))
+    for xi, row in zip(x, table):
+        print(f"{xi:10g}" + "".join(f"{value:15.10f}" for value in row))
+    print("L(x) =", polynomial_text(coefficients, [x[:i] + x[i + 1:] for i in range(len(x))]))
+    print("N(x) =", polynomial_text(table[0], [x[:i] for i in range(len(x))]))
     l_value = lagrange(x, coefficients, point)
     n_value = newton(x, table, point)
     exact = f(point)
-    print(f"x* = {point}")
-    print(f"L(x*) = {l_value:.12f}")
-    print(f"N(x*) = {n_value:.12f}")
-    print(f"f(x*) = {exact:.12f}")
-    print(f"|f(x*) - L(x*)| = {abs(exact - l_value):.12e}")
-    print(f"|f(x*) - N(x*)| = {abs(exact - n_value):.12e}")
-    print(f"|L(x*) - N(x*)| = {abs(l_value - n_value):.12e}")
-    points = grid(min(x[0], point), max(x[-1], point))
-    plt.figure()
-    plt.plot(points, [f(t) for t in points], label="f(x)")
-    plt.plot(points, [lagrange(x, coefficients, t) for t in points], "--", label="Лагранж")
-    plt.plot(points, [newton(x, table, t) for t in points], ":", label="Ньютон")
-    plt.scatter(x, y, label="Узлы", zorder=4)
-    plt.scatter([point], [exact], marker="*", s=100, label="(x*, f(x*))", zorder=5)
-    plt.scatter([point], [l_value], marker="x", label="(x*, L(x*)) = (x*, N(x*))", zorder=6)
-    plt.axvline(point, linestyle=":", alpha=0.4)
-    plt.title(f"3.1. Интерполяция ({name})")
-    plt.xlabel("x")
-    plt.ylabel("y")
-    plt.grid()
-    plt.legend()
-    plt.tight_layout()
-    
+    print(f"x* = {point:g}, f(x*) = {exact:.12f}")
+    print(f"L(x*) = {l_value:.12f}, абсолютная погрешность = {abs(exact - l_value):.8e}")
+    print(f"N(x*) = {n_value:.12f}, абсолютная погрешность = {abs(exact - n_value):.8e}")
+    print(f"|L(x*) - N(x*)| = {abs(l_value - n_value):.8e}")
+
+
+# Совпадающие графики многочленов показываем сплошной и штриховой линиями
+def plot(name: str, x: list[float], y: list[float], point: float,
+         coefficients: list[float], table: list[list[float]]) -> None:
+    left, right = min(x + [point]), max(x + [point])
+    grid = [left + (right - left) * i / 400 for i in range(400)] + [right]
+    exact = [f(t) for t in grid]
+    l_values = [lagrange(x, coefficients, t) for t in grid]
+    n_values = [newton(x, table, t) for t in grid]
+    figure = Figure(figsize=(9, 6.5), layout="constrained")
+    ax, errors = figure.subplots(2, 1, sharex=True, height_ratios=[3, 1])
+    ax.plot(grid, exact, color="#0c836c", label="arccos(x) + x")
+    ax.plot(grid, l_values, color="#235298", linewidth=3, label="Лагранж")
+    ax.plot(grid, n_values, "--", color="#ffb648", linewidth=1.8, label="Ньютон")
+    ax.scatter(x, y, color="#152039", zorder=4, label="Узлы")
+    ax.axvline(point, linestyle=":", color="gray", label=f"x* = {point:g}")
+    ax.scatter(point, f(point), s=100, facecolors="none", edgecolors="#ad1640",
+               zorder=5, label="f(x*)")
+    ax.scatter(point, lagrange(x, coefficients, point), marker="x", color="#ad1640",
+               zorder=6, label="L(x*) и N(x*)")
+    ax.set(title=f"Интерполяция, набор {name} · Вариант 20", ylabel="y")
+    ax.grid(alpha=0.25)
+    ax.legend(loc="upper right")
+
+    # Оба метода строят один и тот же интерполяционный многочлен
+    error = abs(f(point) - lagrange(x, coefficients, point))
+    errors.plot(grid, [abs(a - b) for a, b in zip(exact, l_values)], color="#235298")
+    errors.axvline(point, linestyle=":", color="gray")
+    errors.scatter(point, error, color="#ad1640", zorder=4)
+    errors.set(xlabel="x", ylabel="|f(x) − L(x)|", ylim=(0, None))
+    errors.set_title(f"Абсолютная погрешность при x* = {point:g} равна {error:.6g}", fontsize=10)
+    errors.grid(alpha=0.25)
     path = Path(__file__).with_name(f"3.1_{name}.png")
-    plt.savefig(path, dpi=300)
-    plt.close()
+    figure.savefig(path, dpi=200)
+    print("График:", path.name)
 
 
 if __name__ == "__main__":
     try:
         point, x_a, x_b = read_data(Path(__file__).with_suffix(".txt"))
-        show_interpolation("а", x_a, point)
-        show_interpolation("б", x_b, point)
+        for name, x in [("а", x_a), ("б", x_b)]:
+            y = [f(t) for t in x]
+            coefficients = lagrange_coefficients(x, y)
+            table = divided_differences(x, y)
+            show(name, x, point, coefficients, table)
+            plot(name, x, y, point, coefficients, table)
     except (OSError, ValueError, ArithmeticError) as error:
         raise SystemExit(f"Ошибка: {error}")
