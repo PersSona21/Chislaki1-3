@@ -12,11 +12,6 @@ def read_data(path: Path) -> tuple[float, list[float], list[float]]:
     point = float(lines[0])
     x_a = list(map(float, lines[1].split()))
     x_b = list(map(float, lines[2].split()))
-    if not all(isfinite(t) and -1 <= t <= 1 for t in [point] + x_a + x_b):
-        raise ValueError("Аргумент arccos должен лежать в [-1, 1]")
-    for x in (x_a, x_b):
-        if len(x) < 2 or len(set(x)) != len(x):
-            raise ValueError("В каждом наборе нужны хотя бы два различных узла без повторений")
     return point, x_a, x_b
 
 
@@ -28,7 +23,8 @@ def f(x: float) -> float:
 # Находит коэффициенты при произведениях в формуле Лагранжа
 def lagrange_coefficients(x: list[float], y: list[float]) -> list[float]:
     coefficients = []
-    for i, xi in enumerate(x):
+    # Ci = yi / prod(xi - xj) 
+    for i, xi in enumerate(x): 
         denominator = prod(xi - xj for j, xj in enumerate(x) if j != i)
         coefficients.append(y[i] / denominator)
     return coefficients

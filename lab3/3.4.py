@@ -12,12 +12,6 @@ def read_data(path: Path) -> tuple[float, list[float], list[float]]:
     y = list(map(float, lines[2].split()))
     if len(x) != len(y) or len(x) < 3:
         raise ValueError("Нужно хотя бы три пары узлов и значений")
-    if not all(isfinite(t) for t in x + y + [point]):
-        raise ValueError("Все числа должны быть конечными")
-    if any(x[i] >= x[i + 1] for i in range(len(x) - 1)):
-        raise ValueError("Узлы должны строго возрастать")
-    if not x[0] <= point <= x[-1]:
-        raise ValueError("Точка x* находится вне таблицы")
     return point, x, y
 
 
@@ -27,7 +21,7 @@ def find_start(x: list[float], point: float) -> int:
     return center - 1
 
 
-# Дифференцирует многочлен Ньютона второй степени по формулам (3.24) и (3.25)
+# Дифференцирует многочлен Ньютона второй степени
 def differentiate(x: list[float], y: list[float], point: float) -> tuple[float, float]:
     x0, x1, x2 = x
     y0, y1, y2 = y

@@ -29,7 +29,7 @@ def sweep(h: list[float], slopes: list[float]) -> list[float]:
     n = len(h) + 1
     p = [0.0] * n
     q = [0.0] * n
-    # Прямой ход для внутренних узлов, формула (3.13) из сборника
+    # Прямой ход для внутренних узлов
     for i in range(1, n - 1):
         diagonal = 2 * (h[i - 1] + h[i])
         right = 3 * (slopes[i] - slopes[i - 1])

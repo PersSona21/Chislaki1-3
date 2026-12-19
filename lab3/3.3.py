@@ -11,10 +11,6 @@ def read_data(path: Path) -> tuple[list[float], list[float]]:
         raise ValueError("Нужны две строки с узлами и значениями функции")
     x = list(map(float, lines[0].split()))
     y = list(map(float, lines[1].split()))
-    if len(x) != len(y) or len(set(x)) < 4:
-        raise ValueError("Для кубического многочлена нужны хотя бы четыре разных x и их y")
-    if not all(isfinite(t) for t in x + y):
-        raise ValueError("Все числа должны быть конечными")
     return x, y
 
 
@@ -38,11 +34,13 @@ def gauss(matrix: list[list[float]], right: list[float]) -> list[float]:
     return result
 
 
-# Составляет нормальную систему МНК по формуле (3.17) из сборника
+# Составляет нормальную систему МНК
 def least_squares(x: list[float], y: list[float], degree: int) -> list[float]:
     n = degree + 1
     sums = [fsum(t**k for t in x) for k in range(2 * degree + 1)]
+    # xk ^ (i + j)
     matrix = [[sums[i + j] for j in range(n)] for i in range(n)]
+    # yk * xk ^ i
     right = [fsum(yi * xi**i for xi, yi in zip(x, y)) for i in range(n)]
     return gauss(matrix, right)
 
