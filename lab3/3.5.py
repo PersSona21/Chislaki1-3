@@ -15,7 +15,7 @@ def read_data(path: Path) -> tuple[float, float, float, float]:
     return left, right, h1, h2
 
 
-# Вычисляет подынтегральную функцию варианта 20
+# Вычисляет подынтегральную функцию
 def f(x: float) -> float:
     return sqrt(x) / (4 + 3 * x)
 
